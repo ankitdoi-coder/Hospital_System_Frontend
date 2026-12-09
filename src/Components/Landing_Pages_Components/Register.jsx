@@ -83,7 +83,8 @@ const Register = () => {
             // Now register
             const data = getValues();
             const roleIdMap = { patient: 1, doctor: 2 };
-            await RegisterUser({ ...data, roleId: roleIdMap[data.role] });
+            const roleEnumMap = { patient: 'ROLE_PATIENT', doctor: 'ROLE_DOCTOR' };
+            await RegisterUser({ ...data, role: roleEnumMap[data.role], roleId: roleIdMap[data.role] });
 
             toast.success('Registration successful! Redirecting to login...', { duration: 3000, position: 'top-center' });
             setTimeout(() => Navigator('/login'), 1500);

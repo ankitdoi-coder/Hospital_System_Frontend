@@ -19,8 +19,8 @@ const ResetPassword = () => {
             return;
         }
 
-        if (password.length < 6) {
-            setMessage('Password must be at least 6 characters long');
+        if (password.length < 12 || password.length > 72) {
+            setMessage('Password must be between 12 and 72 characters');
             return;
         }
         
@@ -35,7 +35,16 @@ const ResetPassword = () => {
                 navigate('/login');
             }, 3000);
         } catch (error) {
-            setMessage(error.response?.data?.message || 'Failed to reset password');
+            const data = error.response?.data;
+            let errorMessage = 'Failed to reset password';
+            if (!error.response || error.response.status >= 500) {
+                errorMessage = 'Server is currently unavailable. Please try again later.';
+            } else if (data?.message) {
+                errorMessage = data.message;
+            } else if (data?.errors && typeof data.errors === 'object') {
+                errorMessage = Object.values(data.errors).join('. ');
+            }
+            setMessage(errorMessage);
             setIsSuccess(false);
         } finally {
             setLoading(false);
@@ -68,7 +77,6 @@ const ResetPassword = () => {
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
                                     required
-                                    minLength={6}
                                     className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-200"
                                 />
                             </div>
@@ -83,7 +91,6 @@ const ResetPassword = () => {
                                     value={confirmPassword}
                                     onChange={(e) => setConfirmPassword(e.target.value)}
                                     required
-                                    minLength={6}
                                     className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-200"
                                 />
                             </div>

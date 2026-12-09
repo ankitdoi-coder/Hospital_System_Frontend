@@ -55,15 +55,17 @@ const DoctorsList = () => {
 
     return (
         <div className="max-w-7xl mx-auto p-6 lg:p-8">
-            <div className="bg-gradient-to-r from-purple-600 to-indigo-600 rounded-2xl p-8 mb-8">
-                <h2 className="text-3xl font-bold text-white flex items-center space-x-3">
-                    <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                    <span>Find a Doctor</span>
-                </h2>
-                <p className="text-purple-100 mt-2">Browse our directory of world-class specialists.</p>
+            <div className="bg-white border border-slate-200 border-l-4 border-l-teal-700 rounded-xl p-6 mb-6 shadow-sm flex items-center gap-4">
+                <div className="w-11 h-11 rounded-lg bg-teal-700 text-white flex items-center justify-center flex-shrink-0">
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                </div>
+                <div>
+                    <h2 className="text-2xl font-bold text-slate-900">Find a Doctor</h2>
+                    <p className="text-slate-500 text-sm mt-0.5">Browse our directory of verified medical specialists.</p>
+                </div>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-6 mb-8">
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5 mb-6">
                 <div className="relative max-w-md">
                     <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
                     <input
@@ -71,43 +73,43 @@ const DoctorsList = () => {
                         placeholder="Search by name or specialty..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="pl-11 pr-4 py-3 w-full border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
+                        className="pl-11 pr-4 py-2.5 w-full border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600 transition-all"
                     />
                 </div>
             </div>
 
             {loading ? (
                 <div className="text-center py-16">
-                    <div className="inline-block animate-spin rounded-full h-12 w-12 border-2 border-slate-200 border-t-purple-600 mb-4"></div>
+                    <div className="inline-block animate-spin rounded-full h-10 w-10 border-2 border-slate-200 border-t-teal-700 mb-4"></div>
                     <div className="text-slate-500 text-sm font-medium">Loading doctors...</div>
                 </div>
             ) : (
                 <>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
                         {filteredDoctors.length > 0 ? (
                             filteredDoctors.map((doctor) => {
                                 const pfp = getProfilePicture(doctor);
                                 const exp = getExperience(doctor);
                                 return (
-                                    <div key={doctor.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-lg shadow-slate-200/40 hover:shadow-purple-200/50 hover:-translate-y-1 transition-all group">
+                                    <div key={doctor.id} className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm hover:border-teal-300 hover:shadow-md transition-all">
                                         <div className="flex items-center gap-4 mb-4">
                                             {pfp ? (
                                                 <img
                                                     src={pfp}
                                                     alt={`Dr. ${doctor.firstName} ${doctor.lastName}`}
-                                                    className="w-16 h-16 rounded-full object-cover border-2 border-white shadow-sm flex-shrink-0"
+                                                    className="w-14 h-14 rounded-lg object-cover border border-slate-200 flex-shrink-0"
                                                     onError={(e) => { e.currentTarget.style.display = 'none'; e.currentTarget.nextSibling.style.display = 'flex'; }}
                                                 />
                                             ) : null}
                                             <div
-                                                className="w-16 h-16 rounded-full bg-gradient-to-br from-purple-100 to-indigo-100 items-center justify-center text-2xl font-bold text-purple-700 flex-shrink-0"
+                                                className="w-14 h-14 rounded-lg bg-slate-100 border border-slate-200 items-center justify-center text-lg font-bold text-slate-700 flex-shrink-0"
                                                 style={{ display: pfp ? 'none' : 'flex' }}
                                             >
                                                 {doctor.firstName?.[0]}{doctor.lastName?.[0]}
                                             </div>
                                             <div>
-                                                <h3 className="font-bold text-slate-800 text-lg leading-tight">Dr. {doctor.firstName} {doctor.lastName}</h3>
-                                                <p className="text-sm text-purple-600 font-semibold">{doctor.specialty}</p>
+                                                <h3 className="font-bold text-slate-900 text-base leading-tight">Dr. {doctor.firstName} {doctor.lastName}</h3>
+                                                <p className="text-xs text-teal-700 font-semibold mt-0.5">{doctor.specialty}</p>
                                             </div>
                                         </div>
                                         <div className="text-xs text-slate-500 space-y-1.5 pt-3 border-t border-slate-100">

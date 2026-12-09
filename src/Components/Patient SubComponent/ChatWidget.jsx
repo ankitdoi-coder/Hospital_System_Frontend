@@ -72,7 +72,8 @@ const ChatWidget = () => {
                     {/* Header */}
                     <div
                         style={{
-                            background: 'linear-gradient(135deg, #1E40AF 0%, #2563EB 100%)',
+                            background: '#0F172A',
+                            borderBottom: '2px solid #0F766E',
                             padding: '14px 16px',
                             display: 'flex',
                             alignItems: 'center',
@@ -83,7 +84,7 @@ const ChatWidget = () => {
                             <div
                                 style={{
                                     width: 32, height: 32, borderRadius: '50%',
-                                    background: 'rgba(255,255,255,0.2)',
+                                    background: '#0F766E',
                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                                 }}
                             >
@@ -93,8 +94,8 @@ const ChatWidget = () => {
                                 <p style={{ color: '#fff', fontWeight: 700, fontSize: 14, margin: 0 }}>
                                     AI Health Assistant
                                 </p>
-                                <p style={{ color: '#BFDBFE', fontSize: 11, margin: 0, display: 'flex', alignItems: 'center', gap: 4 }}>
-                                    <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#4ADE80', display: 'inline-block' }} />
+                                <p style={{ color: '#94A3B8', fontSize: 11, margin: 0, display: 'flex', alignItems: 'center', gap: 4 }}>
+                                    <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#10B981', display: 'inline-block' }} />
                                     Online
                                 </p>
                             </div>
@@ -116,7 +117,7 @@ const ChatWidget = () => {
                                         maxWidth: '78%',
                                         padding: '9px 13px',
                                         borderRadius: msg.role === 'user' ? '14px 14px 3px 14px' : '14px 14px 14px 3px',
-                                        background: msg.role === 'user' ? '#2563EB' : '#fff',
+                                        background: msg.role === 'user' ? '#0F766E' : '#fff',
                                         color: msg.role === 'user' ? '#fff' : '#111827',
                                         border: msg.role === 'user' ? 'none' : '1px solid #E5E7EB',
                                         fontSize: 13.5,
@@ -158,7 +159,7 @@ const ChatWidget = () => {
                             disabled={loading || !input.trim()}
                             style={{
                                 width: 38, height: 38, borderRadius: '50%',
-                                background: (loading || !input.trim()) ? '#93C5FD' : '#2563EB',
+                                background: (loading || !input.trim()) ? '#CBD5E1' : '#0F766E',
                                 border: 'none', color: '#fff', display: 'flex',
                                 alignItems: 'center', justifyContent: 'center',
                                 cursor: (loading || !input.trim()) ? 'default' : 'pointer', flexShrink: 0,
@@ -184,7 +185,7 @@ const ChatWidget = () => {
                             d="M 8,52 A 40,40 0 1 1 88,52"
                             fill="none"
                         />
-                        <text fill="#2563EB" fontSize="10.5" fontWeight="700" letterSpacing="1.5">
+                        <text fill="#0F766E" fontSize="10.5" fontWeight="700" letterSpacing="1.5">
                             <textPath href="#curve" startOffset="50%" textAnchor="middle">
                                 AI ASSISTANT
                             </textPath>
@@ -196,7 +197,7 @@ const ChatWidget = () => {
                     onClick={() => setIsOpen((v) => !v)}
                     style={{
                         width: 56, height: 56, borderRadius: '50%',
-                        background: '#2563EB', border: 'none', cursor: 'pointer',
+                        background: '#0F766E', border: 'none', cursor: 'pointer',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                         boxShadow: '0 6px 20px rgba(37,99,235,0.4)',
                         transition: 'transform 0.15s',

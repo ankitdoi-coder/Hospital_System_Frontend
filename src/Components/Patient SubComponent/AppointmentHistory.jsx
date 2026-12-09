@@ -15,6 +15,8 @@ const STATUS_STYLES = {
 const AppointmentHistory = () => {
     const [appointments, setAppointments] = useState(null); // Initialize as null to better handle loading state
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
+    const [reload, setReload] = useState(0);
     const [filter, setFilter] = useState('all');
     const [selectedAppointment, setSelectedAppointment] = useState(null);
     const [showModal, setShowModal] = useState(false);
@@ -26,6 +28,8 @@ const AppointmentHistory = () => {
     useEffect(() => {
         setupAxiosInterceptors();
         const fetchAppointments = async () => {
+            setLoading(true);
+            setLoadError('');
             try {
                 // This page filters client-side across all statuses/dates, so pull a
                 // large page rather than the default 10 — otherwise anything past the
@@ -33,15 +37,19 @@ const AppointmentHistory = () => {
                 const response = await getMyAppointments(0, 100);
                 // Handle both shapes: a paginated Page object ({content: [...]})
                 // or a plain array (if this endpoint isn't paginated on your backend).
-                setAppointments(Array.isArray(response) ? response : (response.content || []));
+                const data = Array.isArray(response) ? response : response?.content;
+                if (!Array.isArray(data)) throw new Error('The appointments API returned an unexpected response.');
+                setAppointments(data);
             } catch (error) {
                 console.error('Failed to fetch appointments:', error);
+                setAppointments([]);
+                setLoadError(error.response?.data?.message || error.message || 'Could not load appointments.');
             } finally {
                 setLoading(false);
             }
         };
         fetchAppointments();
-    }, []);
+    }, [reload]);
 
     // Ensure appointments is an array before filtering
     const filteredAppointments = (appointments || []).filter(appointment => {
@@ -147,13 +155,29 @@ const AppointmentHistory = () => {
         }
     };
 
-    if (loading || appointments === null) { // Show loading indicator until data is fetched
+    if (loading) {
         return (
-            <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-12">
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-12">
                 <div className="text-center">
-                    <div className="inline-block animate-spin rounded-full h-12 w-12 border-2 border-slate-200 border-t-purple-600 mb-4"></div>
+                    <div className="inline-block animate-spin rounded-full h-10 w-10 border-2 border-slate-200 border-t-teal-700 mb-4"></div>
                     <div className="text-slate-500 text-sm font-medium">Loading appointments…</div>
                 </div>
+            </div>
+        );
+    }
+
+    if (loadError) {
+        return (
+            <div className="bg-white rounded-xl shadow-sm border border-rose-200 p-10 text-center">
+                <p className="text-rose-700 font-semibold">Appointments could not be loaded.</p>
+                <p className="text-slate-600 text-sm mt-2">{loadError}</p>
+                <button
+                    type="button"
+                    onClick={() => setReload(value => value + 1)}
+                    className="mt-5 rounded-lg bg-teal-700 px-5 py-2 text-white font-semibold hover:bg-teal-800"
+                >
+                    Retry
+                </button>
             </div>
         );
     }
@@ -161,26 +185,28 @@ const AppointmentHistory = () => {
     return (
         <>
             {/* Header */}
-            <div className="bg-gradient-to-r from-purple-600 to-indigo-600 rounded-2xl p-8 mb-8">
-                <h2 className="text-3xl font-bold text-white flex items-center space-x-3">
-                    <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="bg-white border border-slate-200 border-l-4 border-l-teal-700 rounded-xl p-6 mb-6 shadow-sm flex items-center gap-4">
+                <div className="w-11 h-11 rounded-lg bg-teal-700 text-white flex items-center justify-center flex-shrink-0">
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                     </svg>
-                    <span>My Appointments</span>
-                </h2>
-                <p className="text-purple-100 mt-2">View and manage your appointment history</p>
+                </div>
+                <div>
+                    <h2 className="text-2xl font-bold text-slate-900">My Appointments</h2>
+                    <p className="text-slate-500 text-sm mt-0.5">View and manage your appointment history</p>
+                </div>
             </div>
 
             {/* Filter Buttons */}
-            <div className="bg-white rounded-2xl p-6 shadow-xl border border-slate-200 mb-8">
-                <div className="flex flex-wrap gap-3">
+            <div className="bg-white rounded-xl p-4 shadow-sm border border-slate-200 mb-6">
+                <div className="flex flex-wrap gap-2">
                     {FILTERS.map(filterOption => (
                         <button
                             key={filterOption}
                             onClick={() => setFilter(filterOption)}
-                            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200 ${filter === filterOption
-                                ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-lg'
-                                : 'bg-gray-100 text-gray-700 hover:bg-gray-200 hover:shadow-md'
+                            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${filter === filterOption
+                                ? 'bg-slate-900 text-white'
+                                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                                 }`}
                         >
                             {filterOption.charAt(0).toUpperCase() + filterOption.slice(1)}
@@ -190,46 +216,46 @@ const AppointmentHistory = () => {
             </div>
 
             {/* Appointments List */}
-            <div className="bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
-                <div className="px-8 py-6 border-b border-gray-200 bg-gradient-to-r from-slate-50 to-purple-50">
-                    <h3 className="text-2xl font-bold text-gray-900">
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-200 bg-slate-50">
+                    <h3 className="text-lg font-bold text-slate-900">
                         Appointments ({filteredAppointments.length})
                     </h3>
                 </div>
 
                 {filteredAppointments.length === 0 ? (
                     <div className="text-center py-16">
-                        <svg className="mx-auto h-16 w-16 text-gray-400 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg className="mx-auto h-16 w-16 text-slate-400 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                         </svg>
-                        <h4 className="text-xl font-semibold text-gray-900 mb-2">No appointments found</h4>
-                        <p className="text-gray-500">No appointments match the selected filter.</p>
+                        <h4 className="text-xl font-semibold text-slate-900 mb-2">No appointments found</h4>
+                        <p className="text-slate-500">No appointments match the selected filter.</p>
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full">
-                            <thead className="bg-gradient-to-r from-slate-50 to-purple-50">
+                            <thead className="bg-slate-50 border-b border-slate-200">
                                 <tr>
-                                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Doctor</th>
-                                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Specialty</th>
-                                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Date &amp; Time</th>
-                                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Status</th>
-                                    <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Payment</th>
-                                    <th className="px-6 py-4 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">Actions</th>
+                                    <th className="px-6 py-3.5 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Doctor</th>
+                                    <th className="px-6 py-3.5 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Specialty</th>
+                                    <th className="px-6 py-3.5 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Date &amp; Time</th>
+                                    <th className="px-6 py-3.5 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Status</th>
+                                    <th className="px-6 py-3.5 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Payment</th>
+                                    <th className="px-6 py-3.5 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-200">
+                            <tbody className="divide-y divide-slate-200">
                                 {filteredAppointments.map(appointment => {
                                     const isPaid = appointment.billingStatus === 'PAID';
                                     const isProcessing = paymentLoading === appointment.id;
                                     const isCancelable = appointment.status === 'PENDING' || appointment.status === 'SCHEDULED';
 
                                     return (
-                                        <tr key={appointment.id} className="hover:bg-purple-50/40 transition-colors">
+                                        <tr key={appointment.id} className="hover:bg-slate-50 transition-colors">
                                             <td className="px-6 py-4">
-                                                <div className="flex items-center space-x-4">
-                                                    <div className="w-11 h-11 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-xl flex items-center justify-center flex-shrink-0">
-                                                        <svg className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                                <div className="flex items-center space-x-3.5">
+                                                    <div className="w-10 h-10 bg-slate-100 border border-slate-200 rounded-lg flex items-center justify-center flex-shrink-0">
+                                                        <svg className="w-5 h-5 text-slate-600" fill="currentColor" viewBox="0 0 20 20">
                                                             <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
                                                         </svg>
                                                     </div>
@@ -276,7 +302,7 @@ const AppointmentHistory = () => {
                                                         <button
                                                             onClick={() => openPaymentModal(appointment)}
                                                             disabled={isProcessing}
-                                                            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                                                            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                                         >
                                                             {isProcessing ? 'Processing…' : 'Pay Now'}
                                                         </button>
@@ -307,7 +333,7 @@ const AppointmentHistory = () => {
                 <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-2xl p-8 w-full max-w-lg shadow-2xl">
                         <div className="text-center mb-6">
-                            <div className="w-16 h-16 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                            <div className="w-14 h-14 bg-teal-700 rounded-xl flex items-center justify-center mx-auto mb-4">
                                 <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                                 </svg>
@@ -363,20 +389,20 @@ const AppointmentHistory = () => {
                 <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
                         {/* Modal header */}
-                        <div className="bg-gradient-to-r from-purple-600 to-indigo-600 px-6 py-5 relative">
+                        <div className="bg-slate-900 border-b-2 border-teal-700 px-6 py-5 relative">
                             <button
                                 onClick={closePaymentModal}
-                                className="absolute top-4 right-4 text-white/70 hover:text-white transition-colors"
+                                className="absolute top-4 right-4 text-slate-400 hover:text-white transition-colors"
                                 aria-label="Close"
                             >
                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                                 </svg>
                             </button>
-                            <p className="text-purple-100 text-xs font-semibold uppercase tracking-wide mb-1">Complete Payment</p>
+                            <p className="text-teal-400 text-xs font-semibold uppercase tracking-wide mb-1">Complete Payment</p>
                             <div className="flex items-baseline gap-2">
                                 <span className="text-3xl font-bold text-white">₹{paymentAppointment.amount || 500}</span>
-                                <span className="text-purple-100 text-sm">for Appointment #{paymentAppointment.id}</span>
+                                <span className="text-slate-300 text-sm">for Appointment #{paymentAppointment.id}</span>
                             </div>
                         </div>
 
@@ -385,7 +411,7 @@ const AppointmentHistory = () => {
                             <button
                                 onClick={() => handleRazorpayPayment(paymentAppointment)}
                                 disabled={paymentLoading === paymentAppointment.id}
-                                className="w-full flex items-center justify-between px-4 py-4 rounded-xl border-2 border-purple-200 bg-purple-50/60 hover:bg-purple-50 hover:border-purple-300 transition-all disabled:opacity-50 disabled:cursor-not-allowed group"
+                                className="w-full flex items-center justify-between px-4 py-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-teal-50/40 hover:border-teal-600 transition-all disabled:opacity-50 disabled:cursor-not-allowed group"
                             >
                                 <div className="flex items-center gap-3">
                                     <div className="w-11 h-11 rounded-lg bg-slate-900 flex items-center justify-center flex-shrink-0">
@@ -406,7 +432,7 @@ const AppointmentHistory = () => {
                                     </div>
                                 </div>
                                 {paymentLoading !== paymentAppointment.id && (
-                                    <svg className="w-4 h-4 text-purple-400 group-hover:text-purple-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <svg className="w-4 h-4 text-slate-400 group-hover:text-teal-700 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                                     </svg>
                                 )}

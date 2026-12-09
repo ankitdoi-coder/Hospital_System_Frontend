@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { Save, User, Mail, Phone, MapPin, Calendar } from 'lucide-react';
 import ProfilePictureUpload from './ProfilePictureUpload';
 import { uploadProfilePicture } from '../Services/ProfileService';
+import { getMyProfile } from '../Services/PatientService';
 
-const ProfileSettings = ({ userType = 'patient', userProfile, onProfileUpdate }) => {
+const ProfileSettings = ({ userType = 'patient', userProfile: userProfileProp, onProfileUpdate }) => {
     const [profileData, setProfileData] = useState({
         firstName: '',
         lastName: '',
@@ -11,37 +12,58 @@ const ProfileSettings = ({ userType = 'patient', userProfile, onProfileUpdate })
         contactNumber: '',
         address: '',
         dob: '',
-        ...userProfile
+        ...userProfileProp
     });
+
+    // Fallback: if the parent hasn't supplied profile data yet (e.g. direct
+    // navigation to /patient/profile or a hard refresh), fetch it ourselves so
+    // the form always fills in automatically on page load.
+    const [ownProfile, setOwnProfile] = useState(null);
 
     const [profilePicture, setProfilePicture] = useState(null);
     const [profilePictureFile, setProfilePictureFile] = useState(null);
     const [isUploading, setIsUploading] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
 
-    // useState's initializer only runs once, at first mount — and userProfile is
-    // still null then (it loads async in the parent). This effect re-syncs the
-    // form fields once the real profile data actually arrives, and again if it
-    // changes (e.g. after a save).
+    // Load our own profile when the prop isn't provided yet.
     useEffect(() => {
-        if (userProfile) {
+        let cancelled = false;
+        const loadOwnProfile = async () => {
+            if (!userProfileProp) {
+                try {
+                    const data = await getMyProfile();
+                    if (!cancelled) setOwnProfile(data);
+                } catch (err) {
+                    console.error("Failed to load profile:", err);
+                }
+            }
+        };
+        loadOwnProfile();
+        return () => { cancelled = true; };
+    }, [userProfileProp]);
+
+    const effectiveProfile = userProfileProp || ownProfile;
+
+    // Re-sync the form fields once the real profile data arrives (from the prop
+    // or our own fetch), and again if it changes (e.g. after a save).
+    useEffect(() => {
+        if (effectiveProfile) {
             setProfileData(prev => ({
                 ...prev,
-                ...userProfile,
-                // YAHAN JUGAD HAI: Agar null aaye toh empty string '' assign kar do
-                address: userProfile.address || '',
-                contactNumber: userProfile.contactNumber || '',
-                dob: userProfile.dob || ''
+                ...effectiveProfile,
+                address: effectiveProfile.address || '',
+                contactNumber: effectiveProfile.contactNumber || '',
+                dob: effectiveProfile.dob || ''
             }));
         }
-    }, [userProfile]);
+    }, [effectiveProfile]);
 
     useEffect(() => {
-        const imageUrl = userProfile?.profilePicture || userProfile?.profilepicture || userProfile?.imageUrl;
+        const imageUrl = effectiveProfile?.profilePicture || effectiveProfile?.profilepicture || effectiveProfile?.imageUrl;
         if (imageUrl) {
             setProfilePicture(imageUrl);
         }
-    }, [userProfile]);
+    }, [effectiveProfile]);
 
     const handleInputChange = (e) => {
         const { name, value } = e.target;

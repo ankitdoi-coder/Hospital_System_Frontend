@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate, Routes, Route, Link, useLocation } from "react-router-dom";
-import { LogOut, Menu, X, LayoutDashboard, Users, CalendarPlus, CalendarCheck, FileText, Settings, Bell, ChevronRight, MessageCircle } from "lucide-react";
+import { LogOut, Menu, X, LayoutDashboard, Users, CalendarPlus, CalendarCheck, FileText, Settings, Bell, ChevronRight, MessageCircle, Brain } from "lucide-react";
 import { removeToken, getUserEmail, logout } from "../../Services/AuthService.js";
 import { getMyAppointments, getMyPrescriptions, getMyProfile, getMyNotifications, getUnreadCount, markNotificationRead, markAllNotificationsRead } from "../../Services/PatientService.js";
 import logo from "../../assets/OnlyLogo.svg";
@@ -8,11 +8,12 @@ import DoctorsList from "../Patient SubComponent/DoctorsList.jsx";
 import NewAppointment from "../Patient SubComponent/NewAppointment.jsx";
 import AppointmentHistory from "../Patient SubComponent/AppointmentHistory.jsx";
 import ChatWidget from "../Patient SubComponent/ChatWidget.jsx";
+import SymptomTracker from "../Patient SubComponent/SymptomTracker.jsx";
 import ProfileSettings from "../ProfileSettings.jsx";
 import defaultpfp from "/deafaultpfp.jpg";
 import { updateMyProfile } from "../../Services/ProfileService.js";
 
-// import { LogOut, Menu, X, LayoutDashboard, Users, CalendarPlus, CalendarCheck, FileText, Settings, Bell, ChevronRight, MessageCircle } from "lucide-react";
+// import { LogOut, Menu, X, LayoutDashboard, Users, CalendarPlus, CalendarCheck, FileText, Settings, Bell, ChevronRight, MessageCircle, Brain } from "lucide-react";
 
 
 /* ─────────────────────────────────────────────
@@ -135,6 +136,7 @@ const navItems = [
     { name: "Book Appointment", path: "/patient/new-appointment", icon: CalendarPlus },
     { name: "My Appointments", path: "/patient/appointments", icon: CalendarCheck },
     { name: "Prescriptions", path: "/patient/medicine", icon: FileText },
+    { name: "Symptom Tracker", path: "/patient/symptom-tracker", icon: Brain },
     { name: "Profile Settings", path: "/patient/profile", icon: Settings },
     //{ name: "AI Assistant", path: "/patient/assistant", icon: MessageCircle },
 ];
@@ -158,36 +160,48 @@ const DashboardHome = () => {
         let cancelled = false;
         const fetchData = async () => {
             setLoading(true);
-            try {
-                const [apt, prof] = await Promise.all([
-                    getMyAppointments(0, 100),
-                    getMyProfile(),
-                ]);
-                if (cancelled) return;
-                // Handle both shapes: a paginated Page object ({content, totalElements})
-                // or a plain array (if that endpoint isn't paginated on your backend yet).
-                const aptList = Array.isArray(apt) ? apt : (apt.content || []);
-                const aptTotal = Array.isArray(apt) ? apt.length : (apt.totalElements ?? aptList.length);
-                setAppointments(aptList);
-                setTotalAppointments(aptTotal);
-                setProfile(prof); // getMyProfile() is a raw axios response — use .data, not prof itself
-                setError(null);
-            } catch (err) {
-                if (cancelled) return;
+            const [appointmentsResult, profileResult] = await Promise.allSettled([
+                getMyAppointments(0, 100),
+                getMyProfile(),
+            ]);
+            if (cancelled) return;
+
+            const errors = [];
+            if (appointmentsResult.status === "fulfilled") {
+                const response = appointmentsResult.value;
+                const aptList = Array.isArray(response) ? response : response?.content;
+                if (Array.isArray(aptList)) {
+                    setAppointments(aptList);
+                    setTotalAppointments(Array.isArray(response)
+                        ? aptList.length
+                        : (response.totalElements ?? aptList.length));
+                } else {
+                    setAppointments([]);
+                    setTotalAppointments(0);
+                    errors.push("Appointments returned an unexpected response.");
+                }
+            } else {
                 setAppointments([]);
                 setTotalAppointments(0);
-                setProfile(null);
-                setError("Some data could not be loaded. Please check your connection.");
-            } finally {
-                if (!cancelled) setLoading(false);
+                const status = appointmentsResult.reason?.response?.status;
+                errors.push(`Appointments could not be loaded${status ? ` (HTTP ${status})` : ""}.`);
             }
+
+            if (profileResult.status === "fulfilled") {
+                setProfile(profileResult.value);
+            } else {
+                setProfile(null);
+                const status = profileResult.reason?.response?.status;
+                errors.push(`Profile could not be loaded${status ? ` (HTTP ${status})` : ""}.`);
+            }
+            setError(errors.length ? errors.join(" ") : null);
+            setLoading(false);
         };
         fetchData();
         return () => { cancelled = true; };
     }, []);
 
     if (loading) return <div style={{ textAlign: "center", padding: 60, color: "#6B7280" }}>Loading...</div>;
-    if (error) return <div style={{ textAlign: "center", padding: 60, color: "#DC2626" }}>{error}</div>;
 
     const upcoming = appointments
         .filter(a => new Date(a.appointmentDate) > new Date())
@@ -199,9 +213,9 @@ const DashboardHome = () => {
             label: "Next Appointment",
             value: next ? new Date(next.appointmentDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : "None",
             sub: next ? `Dr. ${next.doctorFirstName} ${next.doctorLastName}` : "No upcoming",
-            color: "#2563EB",
-            bg: "#EFF6FF",
-            icon: <CalendarCheck size={20} color="#2563EB" />,
+            color: "#0F766E",
+            bg: "#F0FDFA",
+            icon: <CalendarCheck size={20} color="#0F766E" />,
         },
         {
             label: "Upcoming",
@@ -215,17 +229,17 @@ const DashboardHome = () => {
             label: "Total Appointments",
             value: totalAppointments,
             sub: "All time",
-            color: "#7C3AED",
-            bg: "#F5F3FF",
-            icon: <FileText size={20} color="#7C3AED" />,
+            color: "#0F172A",
+            bg: "#F1F5F9",
+            icon: <FileText size={20} color="#0F172A" />,
         },
     ];
 
     const quickActions = [
-        { label: "Find Doctors", sub: "Browse specialists", path: "/patient/doctors", color: "#2563EB", Icon: Users },
-        { label: "Book Appointment", sub: "Schedule a visit", path: "/patient/new-appointment", color: "#059669", Icon: CalendarPlus },
-        { label: "Prescriptions", sub: "View medications", path: "/patient/medicine", color: "#7C3AED", Icon: FileText },
-        { label: "Profile Settings", sub: "Manage your account", path: "/patient/profile", color: "#D97706", Icon: Settings },
+        { label: "Find Doctors", sub: "Browse specialists", path: "/patient/doctors", color: "#0F766E", Icon: Users },
+        { label: "Book Appointment", sub: "Schedule a visit", path: "/patient/new-appointment", color: "#0369A1", Icon: CalendarPlus },
+        { label: "Prescriptions", sub: "View medications", path: "/patient/medicine", color: "#334155", Icon: FileText },
+        { label: "Profile Settings", sub: "Manage your account", path: "/patient/profile", color: "#B45309", Icon: Settings },
     ];
 
     const displayName = profile
@@ -234,24 +248,36 @@ const DashboardHome = () => {
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
+            {error && <div role="alert" style={{ background: "#FEF2F2", border: "1px solid #FECACA", color: "#B91C1C", padding: "12px 16px", borderRadius: 8, fontSize: 14 }}>{error}</div>}
             {/* Welcome banner */}
             <div style={{
-                background: "linear-gradient(135deg, #1E40AF 0%, #2563EB 50%, #3B82F6 100%)",
-                borderRadius: 12, padding: "28px 32px",
+                background: "#0F172A",
+                border: "1px solid #1E293B",
+                borderLeft: "4px solid #0F766E",
+                borderRadius: 10, padding: "24px 28px",
                 display: "flex", alignItems: "center", justifyContent: "space-between",
-                boxShadow: "0 4px 24px rgba(37,99,235,0.25)",
+                boxShadow: "0 1px 3px rgba(15,23,42,0.08)",
             }}>
                 <div>
-                    <p style={{ color: "#BFDBFE", fontSize: 13, fontWeight: 500, marginBottom: 6, letterSpacing: "0.05em", textTransform: "uppercase" }}>
-                        Welcome back
+                    <p style={{ color: "#94A3B8", fontSize: 12, fontWeight: 600, marginBottom: 6, letterSpacing: "0.06em", textTransform: "uppercase" }}>
+                        Patient Overview
                     </p>
-                    <h2 style={{ color: "#fff", fontSize: 26, fontWeight: 700, margin: "0 0 4px" }}>{displayName}</h2>
-                    <p style={{ color: "#93C5FD", fontSize: 13 }}>Patient ID: P{profile?.id || "----"}</p>
+                    <h2 style={{ color: "#F8FAFC", fontSize: 24, fontWeight: 700, margin: "0 0 6px" }}>{displayName}</h2>
+                    <span style={{
+                        display: "inline-block",
+                        background: "#1E293B",
+                        border: "1px solid #334155",
+                        color: "#5EEAD4",
+                        fontSize: 12,
+                        fontWeight: 600,
+                        padding: "3px 10px",
+                        borderRadius: 6,
+                    }}>Patient ID: P{profile?.id || "----"}</span>
                 </div>
                 <img
                     src={profile?.profilePicture || defaultpfp}
                     alt="avatar"
-                    style={{ width: 72, height: 72, borderRadius: 10, objectFit: "cover", border: "3px solid rgba(255,255,255,0.3)", boxShadow: "0 4px 12px rgba(0,0,0,0.2)" }}
+                    style={{ width: 64, height: 64, borderRadius: 8, objectFit: "cover", border: "2px solid #334155" }}
                 />
             </div>
 
@@ -326,9 +352,8 @@ const PrescriptionsPage = () => {
                     getMyProfile(),
                 ]);
                 if (cancelled) return;
-                // Handle both shapes: paginated Page ({content}) or plain array
                 setPrescriptions(Array.isArray(rx) ? rx : (rx.content || []));
-                setPatientProfile(prof); // getMyProfile() is a raw axios response — use .data
+                setPatientProfile(prof);
             } catch (err) {
                 if (cancelled) return;
                 setPrescriptions([]);
@@ -502,21 +527,12 @@ const PatientDashboard = () => {
 
     const handleLogout = useCallback(async () => {
         try {
-            // 1. Get the token or auth header needed for your API
-            const token = localStorage.getItem('authToken');
-            const authHeader = { headers: { Authorization: `Bearer ${token}` } };
-
-            // 2. Await the API call to ensure it completes
-            await logout(authHeader);
+            await logout();
         } catch (error) {
             console.error("Logout failed:", error);
-            // Optional: Proceed with local logout anyway if API fails
         } finally {
-            // 3. Clear local session state (localStorage/Context)
-            localStorage.removeItem('authToken');
-
-            // 4. Redirect to login
-            navigate("/login");
+            removeToken();
+            navigate("/login", { replace: true });
         }
     }, [navigate]);
 
@@ -560,18 +576,18 @@ const PatientDashboard = () => {
             >
                 <div style={{ padding: "20px 20px 16px", borderBottom: "1px solid #F3F4F6" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                        <div style={{ width: 36, height: 36, background: "#2563EB", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                        <div style={{ width: 36, height: 36, background: "#0F766E", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                             <img src={logo} alt="logo" style={{ width: 22, height: 22 }} />
                         </div>
                         <div>
-                            <p style={{ fontWeight: 800, fontSize: 15, color: "#111827", margin: 0, letterSpacing: "-0.02em" }}>HealthCare</p>
-                            <p style={{ fontSize: 11, color: "#6B7280", margin: 0 }}>Patient Portal</p>
+                            <p style={{ fontWeight: 800, fontSize: 15, color: "#0F172A", margin: 0, letterSpacing: "-0.02em" }}>HealthCare</p>
+                            <p style={{ fontSize: 11, color: "#64748B", margin: 0 }}>Patient Portal</p>
                         </div>
                     </div>
                 </div>
 
                 <nav style={{ flex: 1, padding: "14px 12px", overflowY: "auto" }}>
-                    <p style={{ fontSize: 10, fontWeight: 700, color: "#9CA3AF", letterSpacing: "0.08em", textTransform: "uppercase", padding: "0 8px", marginBottom: 8 }}>Navigation</p>
+                    <p style={{ fontSize: 10, fontWeight: 700, color: "#94A3B8", letterSpacing: "0.08em", textTransform: "uppercase", padding: "0 8px", marginBottom: 8 }}>Navigation</p>
                     {navItems.map(({ name, path, icon: Icon }) => {
                         const isActive = activePath === path;
                         return (
@@ -580,12 +596,12 @@ const PatientDashboard = () => {
                                 <div style={{
                                     display: "flex", alignItems: "center", gap: 10,
                                     padding: "9px 10px", borderRadius: 8,
-                                    background: isActive ? "#EFF6FF" : "transparent",
-                                    color: isActive ? "#2563EB" : "#374151",
+                                    background: isActive ? "#F0FDFA" : "transparent",
+                                    color: isActive ? "#0F766E" : "#334155",
                                     fontWeight: isActive ? 600 : 500,
                                     fontSize: 14,
                                     transition: "background 0.15s",
-                                    borderLeft: isActive ? "3px solid #2563EB" : "3px solid transparent",
+                                    borderLeft: isActive ? "3px solid #0F766E" : "3px solid transparent",
                                 }}
                                     onMouseEnter={e => { if (!isActive) e.currentTarget.style.background = "#F9FAFB"; }}
                                     onMouseLeave={e => { if (!isActive) e.currentTarget.style.background = "transparent"; }}
@@ -656,8 +672,8 @@ const PatientDashboard = () => {
                                 style={{ width: 34, height: 34, borderRadius: 8, objectFit: "cover", border: "1.5px solid #E5E7EB" }}
                             />
                             <div>
-                                <p style={{ fontSize: 13, fontWeight: 700, color: "#111827", margin: 0 }}>{displayName}</p>
-                                <p style={{ fontSize: 11, color: "#2563EB", margin: 0, fontWeight: 500 }}>Patient</p>
+                                <p style={{ fontSize: 13, fontWeight: 700, color: "#0F172A", margin: 0 }}>{displayName}</p>
+                                <p style={{ fontSize: 11, color: "#0F766E", margin: 0, fontWeight: 600 }}>Patient</p>
                             </div>
                         </div>
                     </div>
@@ -671,6 +687,7 @@ const PatientDashboard = () => {
                         <Route path="appointments" element={<AppointmentHistory />} />
                         <Route path="medicine" element={<PrescriptionsPage />} />
                         <Route path="assistant" element={<ChatWidget />} />
+                        <Route path="symptom-tracker" element={<SymptomTracker />} />
                         <Route path="profile" element={
                             <ProfileSettings
                                 userType="patient"

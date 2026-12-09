@@ -78,7 +78,7 @@ const Login = () => {
       console.log('Login response:', response);
 
       // Extract JWT token from response
-      const token = response.data.jwt;
+      const token = response.data.token || response.data.jwt;
       console.log('Extracted token:', token);
 
       if (token) {
@@ -131,24 +131,18 @@ const Login = () => {
     } catch (error) {
       console.error('Login error:', error);
 
-      // Handle different error types
-      let errorMessage = 'Login failed. Please check your credentials.';
+      let errorMessage;
 
-      if (error.code === 'ERR_NETWORK') {
-        errorMessage = '❌ Cannot connect to server. Please check if backend is running.';
-      } else if (error.response) {
-        if (error.response.status === 401) {
-          // Unauthorized - wrong credentials or unapproved doctor
-          errorMessage = error.response.data?.jwt ||
-            error.response.data?.message ||
-            'Invalid email or password.';
-        } else {
-          errorMessage = error.response.data?.message ||
-            `Error: ${error.response.status}`;
-        }
+      if (error.code === 'ERR_NETWORK' || !error.response) {
+        errorMessage = 'Server is currently unavailable. Please try again later.';
+      } else if (error.response.status === 401) {
+        errorMessage = error.response.data?.message || 'Invalid email or password.';
+      } else if (error.response.status >= 500) {
+        errorMessage = 'Server is currently unavailable. Please try again later.';
+      } else {
+        errorMessage = error.response.data?.message || 'Login failed. Please check your credentials.';
       }
 
-      // Show error toast
       toast.error(errorMessage, {
         duration: 4000,
         position: 'top-center',
